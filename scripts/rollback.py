@@ -43,6 +43,16 @@ def run(client, command):
     return value
 
 
+def check_direct_gt_idle(client):
+    """Verify the baseline required by the direct GT capture's EXIT trap."""
+    state = run(client, 'wl -i eth6 csimon state')
+    if (not re.search(r'CSI Monitor: Enabled: 0\b', state)
+            or run(client, 'wl -i eth6 csimon').strip()
+            or run(client, 'pidof csimond || true').strip()):
+        raise RuntimeError('GT eth6 is not idle; inspect monitor, peers and collector')
+    return state
+
+
 def connect(host, user, known_hosts, key=None):
     client = paramiko.SSHClient()
     client.load_host_keys(str(known_hosts))

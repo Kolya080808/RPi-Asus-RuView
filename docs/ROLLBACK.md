@@ -612,3 +612,13 @@ capture, disabled eth6 monitor, empty peer list and no csimond. The narrow
 use it only for a recorded operation marked as requiring recovery. It never
 removes keys, history, services or unrelated files. Panel-file rollback also
 restores the former peer configuration, which may still be unavailable.
+
+## Direct PC empty-apartment capture, December 12
+
+The bounded GT eth6 capture uses the panel shell script with the associated
+AX56 peer. Its EXIT trap disables the temporary monitor, removes that peer
+and terminates its own sleeper and collector. The PC stores the raw stream,
+initial state and final inspection in the operation directory. Before and
+after acquisition, use `rollback.check_direct_gt_idle` on the authenticated
+GT connection to verify disabled monitoring, an empty peer list and no
+collector. The operation has no remote file changes.

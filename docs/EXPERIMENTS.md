@@ -1,5 +1,65 @@
 # Experiments
 
+## Empty apartment, direct GT to PC — December 12, 2026
+
+The operator reported an empty apartment. At 11:55 UTC the PC collected a
+bounded 60-second GT eth6 / AX56 capture at 100 ms. Evidence is under
+`recordings/empty-gt-pc-20261212T115512Z/`. Replaying the original text
+stream yielded 598 full 2,048-byte records. Every prefix matched the
+independently parsed live JSONL. The GT transfer counter increased by 598,
+with one ACK failure and zero overflows. All records decoded. Provisional
+elapsed time was 59.815 s with two cadence gaps and zero clock breaks.
+Across 595 consecutive usable pairs, normalized amplitude-profile change
+had median 0.03069, inclusive 95th percentile 0.15802 and maximum 0.24057.
+This short reference describes background variation on this link under
+reported absence. Its percentiles are descriptive. A matched occupied
+recording is still needed for a presence comparison.
+
+Both inspections confirmed an idle monitor, no peers and no collector
+before and after the operation. The PC verified the pinned host and used
+the existing GT credentials after the local collection key failed.
+
+## Pi history verification and GT replay — December 11, 2026
+
+The running panel listed 13 sessions and zero annotations. Compared the Pi
+history with the November 1 pre-deployment SQLite backup in read-only
+transactions. All session IDs, record counts and per-session 96-bit SHA-256
+prefixes matched. The hash input for each row in sequence order was its
+eight-byte sequence, four-byte length (both big-endian), and raw bytes.
+Ten sessions contained records and three were empty. PC replay decoded all
+2,120 records: 1,881 full 2,048-byte records and 239 saved 320-byte prefixes.
+Eight nonempty sessions had continuous provisional timelines. Across all
+sessions the replay flagged 15 cadence gaps, distinct from two clock breaks.
+
+Both clock breaks occurred between records 0 and 1. In session `92004432`
+the provisional delta was 108.002981 s, followed by 118 records spanning
+11.705 s. In `210ad70f` it was 1,186.090651 s, followed by 20 records spanning
+7.665 s. None of the four adjacent record prefixes occurred in another
+session in this database. The repeated startup pattern still lacks evidence
+of its cause. The retained signals support timing and profile analysis.
+Independent position accuracy still requires observed stops on the current
+link. No new capture was started.
+
+## GT middle-position control — December 11, 2026
+
+Replayed the September position trial from the November 1 read-only history
+backup. Using `POSITION_RANGES` and `windows` from the November 13 analysis,
+train `prototypes` on all three near and seven far windows. Reserve both
+middle windows for inspection. At 18 and 24 seconds the nearest center was
+far. Distances divided by its training radius were 0.640 and 0.768,
+respectively, so the guarded classifier accepted both as far. In contrast,
+the separate fixed-position activity control fell outside both-point
+classification support in the November 13 comparison.
+
+To check dependence on the minimum calibration size, enumerate all unordered
+pairs of near windows and all unordered pairs of far windows. Refit the
+centers and radii on each of the 3 × 21 combinations. Both middle windows
+still chose far in all 63 fits. The radius admitted the 18-second window in
+24 fits and the 24-second window in 15. The fits reuse the same data and
+cannot be counted as independent trials. These results concern coarse
+position cues within one traversal. A successful two-point calibration does
+not establish detection of an untrained location between the two points.
+
 ## AX58 candidate word alignment — November 16, 2026
 
 Reran the local structural inspector on the original 19,538-byte stream

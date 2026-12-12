@@ -1,5 +1,12 @@
 # Project handoff
 
+## December 12, 2026 — empty-apartment reference saved
+
+The PC retained 598 full GT records from the current AX56 link during a
+user-reported empty minute. See [the background measurements](EXPERIMENTS.md#empty-apartment-direct-gt-to-pc--december-12-2026).
+The next occupied two-point trial can use the same direct PC path and
+100 ms interval. Prepare independent timing and position marks before capture.
+
 ## November 16, 2026 — GT calibration preflight
 
 Pi read-only inspection found the panel active with 13 sessions, 2,120 records,
