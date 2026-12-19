@@ -42,6 +42,9 @@ CAPTURE_INTERVALS = (100, 200, 500)
 # The CSI receiver is always GT-AX11000 eth6. This is its associated radio peer,
 # not a collector running on that peer. Do not silently substitute another link.
 CAPTURE_PEER = 'A0:36:BC:16:85:B9'
+PEERS = {'AX56': CAPTURE_PEER, 'AX58': 'A0:36:BC:9B:BF:89'}
+RADIO_5 = {'AX56': 'A0:36:BC:16:85:BC', 'AX58': 'A0:36:BC:9B:BF:8C'}
+LINKS = {'AX56': ('AX56',), 'AX58': ('AX58',), 'both': ('AX56', 'AX58')}
 CAPTURE_LOCK = threading.RLock()
 ACTIVE_CAPTURE = None
 LATEST_CAPTURE = None
@@ -79,26 +82,31 @@ CREATE TABLE IF NOT EXISTS session_annotations (id TEXT PRIMARY KEY, session TEX
 ''')
 
 
-def router_script(seconds, interval):
+def router_script(seconds, interval, *, dual=False, link='AX56'):
     """Run one bounded router stream; EXIT always disables the temporary monitor."""
-    if not 1 <= seconds <= CAPTURE_MAX_SECONDS or interval not in CAPTURE_INTERVALS:
+    if (type(seconds) is not int or type(interval) is not int or
+            not 1 <= seconds <= CAPTURE_MAX_SECONDS or interval not in CAPTURE_INTERVALS):
         raise ValueError('Invalid capture bounds')
-    return '''
+    peers = [PEERS[name] for name in LINKS['both' if dual else link]]
+    checks = [
+        f"wl -i eth6 assoclist | grep -qi '{peer}' || {{\n"
+        f" echo 'Capture unavailable: configured peer {peer} is not associated on GT-AX11000 eth6.'\n"
+        " exit 4\n}" for peer in peers]
+    additions = [f'wl -i eth6 csimon add {peer} {interval}' for peer in peers]
+    removals = [f'wl -i eth6 csimon del {peer}' for peer in peers]
+    script = '''
 set -e
 [ "$(wl -i eth6 csimon state | sed -n 's/CSI Monitor: Enabled: //p')" = 0 ]
 [ -z "$(wl -i eth6 csimon)" ]
 [ -z "$(pidof csimond)" ]
-wl -i eth6 assoclist | grep -qi 'PEER' || {
- echo 'Capture unavailable: configured peer PEER is not associated on GT-AX11000 eth6.'
- exit 4
-}
+CHECKS
 collector_pid=
 sleeper_pid=
 cleanup() {
  set +e
  if [ -n "$sleeper_pid" ]; then kill "$sleeper_pid" 2>/dev/null; fi
  wl -i eth6 csimon disable
- wl -i eth6 csimon del PEER
+ REMOVALS
  if [ -n "$collector_pid" ]; then kill "$collector_pid" 2>/dev/null || :; wait "$collector_pid" 2>/dev/null; fi
 }
 trap cleanup EXIT
@@ -106,29 +114,37 @@ trap 'exit 130' HUP INT TERM
 csimond 23 64 &
 collector_pid=$!
 sleep 1
-wl -i eth6 csimon add PEER INTERVAL
+ADDITIONS
 wl -i eth6 csimon enable
 echo RUVIEW_CAPTURE_STARTED
 sleep SECONDS &
 sleeper_pid=$!
 wait "$sleeper_pid"
+sleeper_pid=
 wl -i eth6 csimon state
-'''.replace('PEER', CAPTURE_PEER).replace('INTERVAL', str(interval)).replace('SECONDS', str(seconds))
+'''
+    if len(peers) == 2:
+        # Stop new reports before giving the userspace collector time to drain.
+        script += 'wl -i eth6 csimon disable\nsleep 1\n'
+    return (script.replace('CHECKS', '\n'.join(checks))
+            .replace('ADDITIONS', '\n'.join(additions))
+            .replace('REMOVALS', '\n '.join(removals))
+            .replace('SECONDS', str(seconds)))
 
 
-def router_command(seconds, interval):
+def router_command(seconds, interval, link='AX56'):
     root = ROOT
     return ['ssh', '-tt', '-i', str(root / 'router_key'),
             '-o', 'BatchMode=yes', '-o', 'StrictHostKeyChecking=yes',
             '-o', 'UserKnownHostsFile=' + str(root / 'router_known_hosts'),
             '-o', 'ConnectTimeout=8', '-o', 'ServerAliveInterval=5',
             '-o', 'ServerAliveCountMax=2', 'admin@192.168.50.1',
-            '/bin/sh -c ' + shlex.quote(router_script(seconds, interval))]
+            '/bin/sh -c ' + shlex.quote(router_script(seconds, interval, link=link))]
 
 
 class CaptureJob:
     """A panel-owned bounded capture with resumable router segments."""
-    def __init__(self, session, seconds, interval):
+    def __init__(self, session, seconds, interval, link='AX56', rssi=False):
         self.session = session
         self.remaining = float(seconds)
         self.segment_started = None
@@ -140,7 +156,12 @@ class CaptureJob:
         self.pause_ready = False
         self.process = None
         self.live_lock = threading.Lock()
-        self.live_signal = LiveSignal(interval=interval / 1000, smoothing=1.0)
+        self.link = link
+        self.rssi = rssi
+        self.levels = {}
+        self.signals = {name: LiveSignal(interval=interval / 1000) for name in LINKS[link]}
+        self.stats = {name: dict(records=0, gaps=0) for name in self.signals}
+        self.origin = None
         self.live_samples = deque(maxlen=600)
         self.live_error = None
         self.last_received = None
@@ -207,23 +228,36 @@ class CaptureJob:
             connection.execute('UPDATE sessions SET ' + ','.join(fields) + ' WHERE id=?', values)
 
     def _append(self, raw, seq, receive_ns):
+        name = next((key for key in self.signals if raw[4:10].hex(':').upper() == PEERS[key]), None)
+        if self.link == 'AX56' and name is None:
+            name = 'AX56'
         try:
             decoded = decode(raw)
         except ValueError as exc:
             decoded = {'error': str(exc)}
         decoded['pi_read_monotonic_ns'] = receive_ns
+        if name in self.levels:
+            decoded['rssi_5ghz'] = self.levels[name]
         with closing(db()) as connection, connection:
             connection.execute('INSERT INTO records VALUES (?,?,?,?)',
                                (self.session, seq, raw, json.dumps(decoded)))
         # Decode/filter each arriving record once, never the whole history per frame.
         with self.live_lock:
             try:
-                point = self.live_signal.add(raw)
-                self.live_samples.append({**point, 'seq': seq, 'valid': True})
+                if name is None:
+                    raise ValueError('Unexpected GT peer')
+                point = self.signals[name].add(raw)
+                if self.origin is None:
+                    self.origin = decoded['timer_candidate']
+                if self.link == 'both':
+                    point['seconds'] = ((decoded['timer_candidate'] - self.origin) % 2**32) / 1e6
+                self.stats[name]['records'] += 1
+                self.stats[name]['gaps'] += int(point['gap'])
+                self.live_samples.append({**point, 'seq': seq, 'valid': True, 'link': name})
                 self.last_received = receive_ns / 1e9
             except ValueError as exc:
                 self.live_error = str(exc)
-                self.live_samples.append({'seq': seq, 'valid': False, 'seconds': None})
+                self.live_samples.append({'seq': seq, 'valid': False, 'seconds': None, 'link': name})
 
     def live_payload(self, after):
         with self.live_lock:
@@ -233,7 +267,24 @@ class CaptureJob:
                     'reset': reset, 'next_seq': samples[-1]['seq'] if samples else -1,
                     'last_sample_age_s': None if self.last_received is None else
                     round(time.monotonic() - self.last_received, 3),
-                    'signal_error': self.live_error}
+                    'links': self.stats, 'rssi_5ghz': self.levels, 'signal_error': self.live_error}
+
+    def poll_levels(self, done):
+        # Keep station queries out of the CSI text stream.
+        command = router_command(5, 200)[:-1]
+        queries = [f'wl -i eth8 rssi {RADIO_5[name]}' for name in self.signals]
+        try:
+            while not done.is_set():
+                result = subprocess.run(command + [' && '.join(queries)], capture_output=True,
+                                        timeout=6, check=True, text=True)
+                values = [int(x) for x in result.stdout.split()]
+                if len(values) != len(queries) or any(not -128 < v < 0 for v in values):
+                    raise ValueError('Unexpected station level')
+                self.levels = dict(zip(self.signals, values))
+                done.wait(2)
+        except (OSError, ValueError, subprocess.SubprocessError):
+            self.levels = {}
+            LOGGER.exception('5 GHz polling unavailable session=%s', self.session)
 
     def run(self):
         seq = 0
@@ -255,7 +306,7 @@ class CaptureJob:
                 segment = max(1, math.ceil(min(self.remaining, CAPTURE_MAX_SECONDS)))
                 parser = LiveParser()
                 started = time.monotonic()
-                command = router_command(segment, self.interval)
+                command = router_command(segment, self.interval, self.link)
                 with CAPTURE_LOCK:
                     if self.stop_requested.is_set() or self.pause_requested:
                         continue
@@ -291,6 +342,7 @@ class CaptureJob:
                 segment_records = seq
                 control_tail = ''
                 capture_started = False
+                levels_done = threading.Event()
                 while True:
                     now = time.monotonic()
                     if interrupted_at is None and (self.stop_requested.is_set() or self.pause_requested):
@@ -315,6 +367,8 @@ class CaptureJob:
                     text = data.decode('ascii', errors='replace')
                     if not capture_started and 'RUVIEW_CAPTURE_STARTED' in control_tail + text:
                         capture_started = True
+                        if self.rssi:
+                            threading.Thread(target=self.poll_levels, args=(levels_done,), daemon=True).start()
                         with CAPTURE_LOCK:
                             if not self.pause_requested and not self.stop_requested.is_set():
                                 self.segment_started = time.monotonic()
@@ -323,6 +377,7 @@ class CaptureJob:
                     for raw in parser.feed(text):
                         self._append(raw, seq, receive_ns)
                         seq += 1
+                levels_done.set()
                 try:
                     self.process.wait(timeout=10)
                 except subprocess.TimeoutExpired:
@@ -362,6 +417,8 @@ class CaptureJob:
             else:
                 self._set_status('captured', time.time())
         except Exception as exc:
+            if 'levels_done' in locals():
+                levels_done.set()
             failure = str(exc)
             LOGGER.exception('Panel capture failed session=%s', self.session)
             reader_cancel.set()
@@ -411,7 +468,7 @@ def capture_snapshot(connection, session, live_after=None):
             rows = connection.execute('SELECT seq,raw FROM records WHERE session=? '
                                       'ORDER BY seq DESC LIMIT 600', (session,)).fetchall()
             try:
-                result.update(measurements(list(reversed(rows)), value['metadata'].get('interval_ms', 100)))
+                result.update(link_measurements(list(reversed(rows)), value['metadata']))
             except ValueError as exc:
                 result['signal_error'] = str(exc)
             result.update(reset=True, next_seq=rows[0][0] if rows else -1, last_sample_age_s=None)
@@ -425,10 +482,16 @@ def capture_snapshot(connection, session, live_after=None):
 
 
 def start_capture(body):
+    link = body.get('link', 'AX56')
+    rssi = body.get('rssi', False)
+    if not isinstance(link, str) or link not in LINKS or type(rssi) is not bool:
+        raise RequestError('Invalid link or RSSI option')
     seconds = int(number(body.get('seconds', 60), 'seconds', 5, CAPTURE_MAX_SECONDS))
     interval = int(number(body.get('interval_ms', 100), 'interval_ms', 100, 500))
     if interval not in CAPTURE_INTERVALS:
         raise RequestError('interval_ms must be 100, 200 or 500')
+    if link == 'both' and (interval != 200 or seconds > 900):
+        raise RequestError('Both links require 200 ms and at most 900 seconds')
     with CAPTURE_LOCK:
         global ACTIVE_CAPTURE, LATEST_CAPTURE
         if ACTIVE_CAPTURE is not None and ACTIVE_CAPTURE.thread.is_alive():
@@ -442,9 +505,19 @@ def start_capture(body):
                 'clock': 'Pi session wall clock; record timer unit/offset provisional',
                 'panel_controlled': True, 'ground_truth': None, 'pose': None}
         with closing(db()) as connection, connection:
+            meta.update(link=link, rssi=rssi, peer=PEERS.get(link),
+                        peer_device=' + '.join(LINKS[link]), peers=[PEERS[n] for n in LINKS[link]])
+            if body.get('walk') is not None:
+                route = body['walk']
+                refs = {p['id']: p for p in points(connection)}
+                if (seconds != 75 or not isinstance(route, list) or len(route) != 2 or
+                        any(not isinstance(p, str) or p not in refs for p in route) or route[0] == route[1]):
+                    raise RequestError('Choose two different points and 75 seconds')
+                meta['walk'] = [refs[p] for p in route]
+                meta['map_sources'] = map_payload()['sources']
             connection.execute('INSERT INTO sessions VALUES (?,?,?,?,?,?)',
                                (sid, time.time(), None, 'running', json.dumps(meta), ''))
-        ACTIVE_CAPTURE = CaptureJob(sid, seconds, interval)
+        ACTIVE_CAPTURE = CaptureJob(sid, seconds, interval, link, rssi)
         LATEST_CAPTURE = ACTIVE_CAPTURE
         ACTIVE_CAPTURE.start()
         return sid
@@ -600,6 +673,46 @@ def export_records(connection, sid):
         yield record
 
 
+def link_measurements(rows, meta):
+    interval = meta.get('interval_ms', 100)
+    if meta.get('link') != 'both':
+        return measurements(rows, interval)
+    groups = {name: [] for name in PEERS}
+    elapsed = {}
+    previous = None
+    ticks = 0
+    for seq, raw in rows:
+        name = next((name for name, addr in PEERS.items() if raw[4:10].hex(':').upper() == addr), None)
+        if not name:
+            raise ValueError('Unexpected peer in paired recording')
+        timer = decode(raw)['timer_candidate']
+        if previous is not None:
+            delta = (timer - previous) % 2**32
+            if delta > 10_000_000:
+                raise ValueError('Unresolved paired GT clock break. Export raw records for review.')
+            ticks += delta
+        previous = timer
+        elapsed[seq] = ticks / 1e6
+        groups[name].append((seq, raw))
+    samples, links = [], {}
+    for name, group in groups.items():
+        replayed = measurements(group, interval)
+        links[name] = replayed['summary']
+        if not links[name]['timeline_continuous']:
+            raise ValueError('Unresolved link clock break')
+        for sample in replayed['samples']:
+            sample.update(link=name, seconds=elapsed[sample['seq']])
+            samples.append(sample)
+    samples.sort(key=lambda s: s['seq'])
+    for index, sample in enumerate(samples):
+        sample['sample_index'] = index
+    summary = dict(links['AX56'], records=len(rows), valid_records=len(rows),
+                   duration_s=ticks / 1e6, sample_rate_hz=None, median_interval_s=None,
+                   gap_count=sum(v['gap_count'] for v in links.values()),
+                   incomplete_records=sum(v['incomplete_records'] for v in links.values()))
+    return dict(samples=samples, summary=summary, links=links, discontinuities=[])
+
+
 def replay(connection, session):
     rows = connection.execute('SELECT seq,raw FROM records WHERE session=? ORDER BY seq LIMIT ?',
                               (session['id'], MAX_RECORDS + 1)).fetchall()
@@ -609,7 +722,15 @@ def replay(connection, session):
     if interval not in (100, 200, 500):
         raise RequestError('Unsupported capture interval; cannot infer gaps reliably', 422)
     try:
-        return measurements(rows, interval)
+        result = link_measurements(rows, session['metadata'])
+        if session['metadata'].get('rssi'):
+            levels = connection.execute(
+                "SELECT seq,json_extract(decoded,'$.rssi_5ghz') FROM records "
+                "WHERE session=? AND json_valid(decoded)", (session['id'],))
+            by_seq = dict(levels)
+            for sample in result['samples']:
+                sample['rssi_5ghz'] = by_seq.get(sample['seq'])
+        return result
     except ValueError as exc:
         raise RequestError(str(exc), 422) from exc
 

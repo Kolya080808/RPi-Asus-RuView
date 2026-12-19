@@ -1075,6 +1075,9 @@
       "CaptureRequest": {
         "type": "object",
         "properties": {
+          "link": {"type": "string", "enum": ["AX56", "AX58", "both"], "default": "AX56", "description": "Both uses 200 ms and at most 900 seconds."},
+          "rssi": {"type": "boolean", "default": false, "description": "Poll GT eth8 signal levels for the selected repeaters."},
+          "walk": {"type": "array", "minItems": 2, "maxItems": 2, "uniqueItems": true, "items": {"type": "string"}, "description": "Two saved point IDs in order for a 75-second guided capture."},
           "seconds": {
             "type": "integer",
             "minimum": 5,

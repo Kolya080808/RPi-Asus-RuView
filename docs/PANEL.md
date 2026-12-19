@@ -503,3 +503,25 @@ plotting null timestamps at zero. Continuous recordings retain their prior behav
 No database schema change, record deletion, threshold widening, or synthetic
 time insertion is involved. The October 20 first-record provenance remains
 unresolved; handling that uncertainty does not establish its physical cause.
+
+## Dual-link panel deployment — December 19, 2026
+
+In Sessions, choose AX56, AX58 or Both links. Both uses 200 ms per link
+and a 900 s maximum. Optional 5 GHz RSSI polls the GT station levels
+separately. Live traces share the GT clock and use independent smoothing.
+The saved overlay shows AX56 in green and AX58 in amber. The per-link
+gap counts refer to the full retained recording, including any padding.
+
+Guided walk uses two saved map points. Keep the page in front for visual
+cues. The 75 s budget includes 10 s preparation, 25 s standing at the first
+point, 10 s walking, 25 s standing at the second point and 5 s finish.
+The route is a plan. Record actual timing separately in the activity timeline.
+
+Deployment `20261219T133627Z-17d92f` passed file hashes, service and database
+checks. The PC import added 3,376 records to the 2,120 existing records.
+Raw rows and headers were compared after commit. Replay returned 598, 819,
+818, 198, 200 and 743 valid records. Original PC folders are retained.
+The import uses the PC CLI documented in [rollback](ROLLBACK.md).
+After collector access restoration the live API test saved 96 AX56 and
+99 AX58 prefixes. See the December 19 panel trial in EXPERIMENTS.md. Offline worker,
+API and UI tests cover paired filtering, timing and cue boundaries.

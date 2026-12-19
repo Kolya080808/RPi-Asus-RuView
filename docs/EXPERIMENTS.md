@@ -1,5 +1,125 @@
 # Experiments
 
+## Pi panel dual-link trial — December 19, 2026
+
+After verifying the original Pi collector identity and restoring its public
+line on GT, a pinned SSH query from the Pi returned GT-AX11000 and idle
+eth6. Session `d7337db7-5b8c-45b1-b581-47d920e4a7fd` used POST /api/captures
+with both links, 200 ms, 20 s and RSSI enabled. The live sequence, link
+labels and change values matched replay for all 195 saved 320-byte
+prefixes. AX56 produced 96 frames with four gaps. AX58 produced 99 with
+one gap. RSSI was available for 193 frames. Elapsed GT time was 19.802 s.
+Transfers increased from 3,378 to 3,573, ACK failures from 17 to 22 and
+overflows stayed at zero. The panel returned to idle. The GT monitor was
+disabled with no configured peers or collector and both stations associated.
+This was an unlabelled API test. Phone-guided walk timing remains untested.
+
+## Ordinary dual-link background — December 19, 2026
+
+The planned minute was 16:24–16:25 Moscow with ordinary PC use at C.
+Occupancy and activity were uncontrolled. No walk was requested during
+this capture. The 76 s GT eth6 dual trial at 200 ms retained 367 AX56
+and 376 AX58 records in `recordings/gt-pair-20261219T132352Z-03362515/`.
+All 743 prefixes matched incremental parsing and DDR rose from 2,635 to
+3,378. ACK failures rose by 15, with zero overflows. Idle state verified.
+
+Minimum PC receipt minus shared GT elapsed time places origin 6.269 s
+before the minute. Residual spread was 0.383 s, fixed delay unknown.
+AX56 had 293 frames, seven cadence gaps and median normalized step 0.12969.
+AX58 had 298 frames, two gaps and median 0.14718. The 60 eth8 RSSI polls
+per peer ranged from −63 to −61 and −54 to −53 dBm respectively.
+On the shared three-second grid 14 and 18 windows passed coverage,
+13 simultaneously. Five joint windows fit [1,24) and four fit [36,59)
+when rehearsing the planned stops. This is coverage only. Compare the
+future walk at the same cadence and retain observed timings separately.
+
+## Dual GT capture with 5 GHz RSSI — December 19, 2026
+
+At 13:21 UTC the PC ran `scripts/gt_pair.py --capture --interface-index 13 --rssi`.
+The 20 s GT eth6 trial used the same two repeaters at 200 ms. The shell
+disabled monitoring before allowing one more second for collector output.
+The transfer counter rose from 2,435 to 2,635 with no additional ACK
+failures or overflows. All 200 complete records matched the independent
+incremental parser's prefixes after merging by stream index. Each peer
+yielded 100 valid records spanning 19.802 s without cadence gaps. A fresh
+SSH connection verified idle state and both associations. This single
+matched run leaves the earlier two-transfer discrepancy unexplained.
+
+The GT eth8 associated-station RSSI queries produced 21 samples per peer,
+AX56 −63 to −61 dBm and AX58 −57 to −55 dBm. Polls use PC elapsed time
+and may return cached values. Occupancy was uncontrolled. Data and derived
+plots are under `recordings/gt-pair-20261219T132105Z-aeefdd7d/`.
+
+Both repeater upstream radios pointed to GT on both bands. Read-only
+checks of the existing scan caches yielded no usable cross-repeater
+observations. The exact firmware command handlers reject ADD_AP (see
+REPEATER-CSI-RESEARCH.md). The measured 5 GHz links have the same endpoints
+as the 2.4 GHz links. Direct AX56–AX58 CSI remains unverified.
+
+## Concurrent GT measurements of AX56 and AX58 — December 19, 2026
+
+At 12:43 UTC, guests present, no timed reference. Both repeaters were
+associated to GT eth6 on channel 4 and GT eth8 on 100/80. Both reported
+GT upstream BSSIDs. Neither exposed the other as an associated station
+on the inspected physical or virtual radios. The GT DHCP lease and pinned
+SSH identity verified AX56 at .155 instead of its historical .156 address.
+
+One 20 s GT eth6 monitor, two peer additions at 200 ms, one csimond 23 64
+and a PC SSH receiver. Evidence in `recordings/gt-pair-20261219T124315Z/`
+includes operation.sh, capture.json, router-stream.txt and separate AX56
+and AX58 JSONL files retaining the original stream index. Group by GT
+record bytes [4,10) before replay. Both streams share the GT address at
+[10,16). Each has 99 complete 2,048-byte GT records, 19.631 s span,
+roughly 5 Hz, no internal cadence gaps or timer breaks. All 197 transitions
+alternate peers. Under the provisional microsecond clock, 94 of 99 AX56
+records have an AX58 neighbor within 1 ms (median 0.137 ms, max 60.118 ms).
+Use time differences when pairing. Both parsers agreed on 198 prefixes and
+merging the split files reproduced all records. DDR count rose by 200,
+with zero additional ACK failures or overflows. Two transfers remain
+unaccounted for in the text stream. Both peers stayed associated and
+idle checks passed after cleanup. This trial establishes short concurrent
+GT acquisition. Guest activity was unlabelled.
+
+## Seated C repeat — December 19, 2026
+
+The operator reported his brother seated and still before this repeat.
+Both were asked to sit quietly from 14:41 to 14:42 Moscow. Afterwards the
+operator reported only moving the mouse. He did not observe his brother
+during the minute. Mouse timing is unknown. Use this as a seated activity
+reference with possible movement by a second person. The same GT eth6 / AX56 link,
+100 ms interval and PC receipt alignment as at 14:36 yielded 599 frames
+and 597 usable steps in the estimated minute. One cadence gap occurred.
+Median change was 0.07643 versus 0.04847 previously and 0.03069 on
+December 12. Moving the window one second either way gave 0.07641 and
+0.08127. The highest ten-second median was 0.14376 at 30–40 seconds.
+The source of the variation is unresolved.
+
+The padded stream in `recordings/occupied-C-20261219T114100Z/` contains
+818 full frames over 81.839 s, all decoded with matching live prefixes
+and no clock breaks. GT transfers rose from 1,417 to 2,235 with one
+additional ACK failure and no overflows. Idle state verified before and
+after. The original run is retained separately.
+
+## Planned seated reference C — December 19, 2026
+
+Direct GT eth6 / AX56 to PC, 100 ms. The instructed interval was
+14:36:00–14:37:00 Moscow with the operator seated at C and the brother
+at his PC. Actual timing, occupancy and movement await operator confirmation.
+The padded 82 s capture in `recordings/occupied-C-20261219T113600Z/`
+retained 819 full 2,048-byte records spanning 81.828 provisional seconds.
+All decoded, with zero cadence gaps or clock breaks. All live prefixes
+matched the text replay. GT transfers rose from 598 to 1,417, with zero
+additional ACK failures or overflows. Both idle checks passed.
+
+The minimum PC receipt time minus GT elapsed time places replay zero
+10.219 s before the planned start. Residuals span 71 ms and fixed delay
+is unknown. The estimated minute contains 600 frames. Across 599 steps
+median normalized profile change was 0.04847 and p95 was 0.17059, compared
+with 0.03069 and 0.15802 on December 12 on the same link. The largest
+ten-second block median was 0.13456 at seconds 20–30. See local
+`comparison.json`. These separate days and unconfirmed activities limit
+attribution. Confirm the conditions before assigning observed labels.
+
 ## Empty apartment, direct GT to PC — December 12, 2026
 
 The operator reported an empty apartment. At 11:55 UTC the PC collected a

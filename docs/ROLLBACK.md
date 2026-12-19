@@ -1,5 +1,46 @@
 # Experiment rollback
 
+## Pi collector access — December 19, 2026
+
+GT /root/.ssh/authorized_keys was a regular empty file with mode 0700.
+The approved repair appends only the original Pi collector public line.
+The local collector_access manifest records its digest and original state.
+Use `scripts/rollback.py --collector-access-only --check` before and after.
+An authorized `--apply` restores the empty file only if the entire contents
+match the recorded line and GT is idle. No firmware or NVRAM write is involved.
+The panel check uses the dual GT cleanup scope below for a bounded test.
+
+## Pi panel and PC imports — December 19
+
+Use the existing panel-only preparation, verification and file rollback.
+The history backup precedes import. The separate `gt_imports` plan lists
+source folders and deterministic session IDs. Run `scripts/import_gt.py prepare`
+with the selected PC recording directories, then `scripts/rollback.py
+--gt-import-only --check` before `scripts/import_gt.py apply`. The SSH
+helper runs in memory and inserts sessions and raw records in one transaction.
+Verify with `scripts/import_gt.py verify`. An explicitly requested
+`--gt-import-only --apply` removes only the last applied batch after checking
+all headers, records and absence of annotations against the original PC files.
+Panel file rollback preserves imported history.
+
+## GT dual-peer trial — December 19, 2026
+
+The PC command `scripts/gt_pair.py --capture` uses this same scope for
+5–90 seconds (20 by default, 60 for the normal background) with
+one extra second after disabling eth6 to drain pending output. Optional
+`--rssi` reads only the two associated eth8 signal levels over SSH. All
+files and the manifest stay on the PC. A new pinned connection verifies
+cleanup even when stream handling fails. Inspect any verification_required
+entry before retrying.
+
+Record the idle baseline and both associated stations with
+`rollback.check_gt_pair_ready` in the local deployment manifest before
+launch. One GT eth6 shell owns one csimond 23 64 and one bounded sleep.
+The EXIT trap disables the monitor and deletes only the AX56 and AX58
+entries added during this trial, then stops the owned collector. Verify
+with `rollback.check_direct_gt_idle` and recheck both associations.
+Remote files and repeater configuration require no changes.
+
 ## Temporary Pi roam guardian - November 2, 2026
 
 User explicitly authorized temporary Pi reconnection to AX58 AP

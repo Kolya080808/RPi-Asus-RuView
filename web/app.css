@@ -11,3 +11,12 @@
 
 .session-actions{display:flex;gap:8px;flex-wrap:wrap}.session-actions button:disabled{opacity:.4}
 .api-workspace-label{margin-top:24px}.api-nav{text-decoration:none;color:inherit}
+
+#walk-cue {padding:20px;font-size:clamp(24px,5vw,44px);font-weight:700;text-align:center;background:#d7eddb;color:#163b30}
+#walk-points {flex-basis:100%}
+#live-second {width:100%;height:150px;padding:0 22px 16px}
+#live-second[hidden] {display:none}
+#live-second path {fill:none;stroke:#c67b22;stroke-width:2}
+#live-second line {stroke:#abbab9;opacity:.35}
+#link-stats, #saved-links {white-space:pre-line;font-variant-numeric:tabular-nums}
+.session-item strong {overflow-wrap:anywhere}

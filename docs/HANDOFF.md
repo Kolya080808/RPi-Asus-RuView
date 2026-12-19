@@ -1,5 +1,44 @@
 # Project handoff
 
+## December 19, 2026 — panel deployment and PC history
+
+Applied panel operation `20261219T133627Z-17d92f` and imported six completed
+PC recordings. Pi now has 19 sessions, 5,496 records and three saved points.
+All six measurement endpoints replayed successfully. See [panel notes](PANEL.md).
+Pi SSH to GT failed with permission denied. The GT authorized_keys file
+was empty. The Pi public identity matched the original deployment manifest.
+The approved collector access restoration passed an SSH check from Pi.
+The subsequent dual panel test saved 195 records, bringing history to 20
+sessions and 5,691 records. Wait for operator readiness before a guided walk.
+
+## December 19, 2026 — dual background at 16:24 Moscow
+
+The [ordinary background](EXPERIMENTS.md#ordinary-dual-link-background--december-19-2026)
+is saved. Wait for the operator's readiness before starting A to B.
+Use the same dual capture at 200 ms with RSSI, a padded minute and
+independently observed transition times.
+
+## December 19, 2026 — concurrent GT capture
+
+GT eth6 delivered [two concurrent streams](EXPERIMENTS.md#concurrent-gt-measurements-of-ax56-and-ax58--december-19-2026).
+Both repeaters use GT upstream. No direct repeater pair was observed.
+The [PC recorder](RECORDING.md#dual-gt-recorder) retained 200 of 200 transfers
+in the follow-up with 5 GHz RSSI. The initial mismatch remains unexplained.
+
+## December 19, 2026 — repeat at 14:41 Moscow
+
+The [second seated minute](EXPERIMENTS.md#seated-c-repeat--december-19-2026)
+showed greater median variation than the first. The operator reported mouse
+use and could not verify his brother's movements. Keep both trials. A fully
+still two-person baseline remains unverified.
+
+## December 19, 2026 — first seated reference captured
+
+The planned minute at C has 600 usable frames. Confirm the actual stops,
+timing and any activity with the operator before interpreting the
+[comparison](EXPERIMENTS.md#planned-seated-reference-c--december-19-2026).
+The A to B calibration remains pending.
+
 ## December 12, 2026 — empty-apartment reference saved
 
 The PC retained 598 full GT records from the current AX56 link during a

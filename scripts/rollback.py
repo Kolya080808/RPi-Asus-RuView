@@ -27,6 +27,43 @@ def manifest():
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def collector_access(client, plan, blob, action='check'):
+    """Only restore the recorded public identity to a verified empty GT file."""
+    path = '/root/.ssh/authorized_keys'
+    line = 'ssh-rsa ' + blob + ' ruview-pi-collector'
+    if (plan['path'] != path or plan['before_bytes'] != 0 or
+            hashlib.sha256((line + '\n').encode()).hexdigest() != plan['line_sha256']):
+        raise RuntimeError('Unexpected collector access plan')
+    check_direct_gt_idle(client)
+    if run(client, 'nvram get productid').strip() != 'GT-AX11000':
+        raise RuntimeError('Unexpected router model')
+    commands = {
+        'check': ':',
+        'restore': '[ ! -s "$file" ] && printf "%s\\n" "$line" >> "$file"',
+        'undo': 'matches && : > "$file"',
+    }
+    script = '''
+file=/root/.ssh/authorized_keys
+[ -f "$file" ] && [ ! -L "$file" ] || exit 1
+IFS= read -r line || exit 2
+matches() { printf "%s\\n" "$line" | cmp -s - "$file"; }
+''' + commands[action] + '''
+if [ ! -s "$file" ]; then echo empty
+elif matches; then echo installed
+else exit 3
+fi
+'''
+    stdin, stdout, _ = client.exec_command(script, timeout=10)
+    stdin.write(line + '\n')
+    stdin.channel.shutdown_write()
+    state = stdout.read().decode().strip()
+    if stdout.channel.recv_exit_status() or state not in ('empty', 'installed'):
+        raise RuntimeError('Unexpected authorized_keys contents or verification failure')
+    if action != 'check' and state != ('empty' if action == 'undo' else 'installed'):
+        raise RuntimeError('Collector access change failed')
+    return state
+
+
 def remove_lab_key(content, key_blob):
     """Remove only lines containing our exact public key, preserving others."""
     return b''.join(line for line in content.splitlines(keepends=True)
@@ -41,6 +78,15 @@ def run(client, command):
     if code or error.strip():
         raise RuntimeError(f'{command}: exit={code}, {error.strip()}')
     return value
+
+
+def check_gt_pair_ready(client):
+    """Require both known repeater stations on the idle GT 2.4 GHz radio."""
+    state = check_direct_gt_idle(client)
+    associated = run(client, 'wl -i eth6 assoclist').upper().split()
+    if not {PEER, 'A0:36:BC:16:85:B9'}.issubset(associated):
+        raise RuntimeError('Both repeater stations must be associated on GT eth6')
+    return state
 
 
 def check_direct_gt_idle(client):
@@ -220,6 +266,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument('--check', action='store_true')
+    parser.add_argument('--gt-import-only', action='store_true', help='Verify or undo the last PC GT import')
+    parser.add_argument('--collector-access-only', action='store_true')
     mode.add_argument('--apply', action='store_true')
     parser.add_argument('--panel-only', action='store_true',
                         help='Check/restore the exact last panel file update and service state; '
@@ -239,9 +287,25 @@ def main():
     parser.add_argument('--pi-roam-only', action='store_true',
                         help='Verify timed return of the temporary Pi roam and preserve/remove its log')
     args = parser.parse_args()
-    if sum((args.panel_only, args.repeater_only, args.capture_only, args.reader_only,
+    if sum((args.collector_access_only, args.gt_import_only, args.panel_only, args.repeater_only, args.capture_only, args.reader_only,
             args.passive_reader_only, args.pi_transport_only, args.active_reader_only, args.pi_roam_only)) > 1:
         parser.error('Choose only one narrow rollback scope')
+    if args.collector_access_only:
+        import gt_pair
+        from deploy_panel import save_manifest
+        data = manifest()
+        plan = data['collector_access'][-1]
+        with gt_pair.connect(plan['interface_index']) as client:
+            state = collector_access(client, plan, data['router_key_blob'], 'undo' if args.apply else 'check')
+        print('GT collector access:', state)
+        if args.apply:
+            plan['status'] = 'rolled_back'
+            save_manifest(data)
+        return
+    if args.gt_import_only:
+        import import_gt
+        import_gt.run('undo' if args.apply else 'check')
+        return
     if args.pi_roam_only:
         from pi_roam_probe import rollback
         rollback(args.apply)

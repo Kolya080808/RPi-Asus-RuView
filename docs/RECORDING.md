@@ -1,5 +1,28 @@
 # Collection and history on Raspberry Pi
 
+## Dual GT recorder
+
+On the PC, run `.venv/Scripts/python.exe scripts/gt_pair.py --replay recordings/gt-pair-20261219T124315Z`
+for offline analysis. Each replay creates a separate directory with a common
+time-axis plot, two JSONL files (original stream index, GT ticks relative to
+the first report, full raw hex) and a summary. The shared clock uses provisional
+microsecond ticks. Each link has its own change filter. Check the transfer
+difference and per-link gaps before interpreting the plot.
+
+For an authorized live trial use `scripts/gt_pair.py --capture` with
+the project Python environment, pinned GT host and existing local credentials.
+Use `--seconds` for 5–90 seconds (default 20). For a planned minute,
+allow extra time on both sides. New captures include `receipt.jsonl`.
+Its first line anchors PC elapsed time to Unix seconds. Subsequent lines
+give the elapsed time after each SSH read and the exclusive end byte in
+router-stream.txt. Match each completed prefix to that read. The minimum
+of receipt time minus shared GT elapsed time gives an approximate origin
+subject to unknown transport delay. Keep original event times separately.
+The optional Windows `--interface-index` selects the LAN interface for this
+socket. Optional `--rssi` reads both eth8 signal levels about once per second
+into rssi.jsonl. PC elapsed seconds include startup. Recheck station addresses
+if hardware changes. See [cleanup](ROLLBACK.md#gt-dual-peer-trial--december-19-2026).
+
 ## Offline GT two-point evaluation
 
 Use two saved panel exports or a local history snapshot containing two separately recorded GT eth6 sessions.

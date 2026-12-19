@@ -11,6 +11,15 @@ function harness(){
   vm.runInContext("load=async()=>{};toast=()=>{};pause=()=>{};state.capture={id:'current',session:{id:'current',status:'running',records:0}};",context);
   return {context,nodes,timers,run:s=>vm.runInContext(s,context)};
 }
+test('guided walk changes cues at the planned boundaries',()=>{
+  const h=harness();
+  const cue=remaining=>h.run("walkCue([{label:'B'},{label:'A'}],"+remaining+")");
+  assert.equal(cue(75),'Get ready at B · 10 s');
+  assert.equal(cue(65),'Stand at B · 25 s');
+  assert.equal(cue(40),'Walk to A · 10 s');
+  assert.equal(cue(30),'Stand at A · 25 s');
+  assert.equal(cue(5),'Finish · 5 s');
+});
 test('annotation at replay end fits the millisecond form and the recording',()=>{
   const h=harness();
   h.run("$('annotation-start').focus=()=>{};state.replay={summary:{timeline_continuous:true,duration_s:11.999877}};state.position=11.999877;openAnnotationForm()");

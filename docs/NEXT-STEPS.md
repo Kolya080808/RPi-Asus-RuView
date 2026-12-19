@@ -1,6 +1,17 @@
 # Next steps
 
-Updated 2026-11-16. Current state and completed work: [HANDOFF.md](HANDOFF.md).
+Updated 2026-12-19. Current state and completed work: [HANDOFF.md](HANDOFF.md).
+
+## Concurrent GT capture — December 19
+
+Panel playback, PC import and Pi collector access are verified. The 20 s
+dual test passed via the panel API. Next, run the guided walk when ready.
+
+The PC recorder now splits both streams on a shared GT clock and reports
+transfer differences. The ordinary minute yielded 13 joint windows.
+Next, record A to B when the operator is ready. Keep the existing mesh
+topology. Direct AX56–AX58 CSI remains open pending evidence for a receiver
+that can measure a non-associated transmitter.
 Detailed product and delivery decisions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
 ## Current localization step — November 16

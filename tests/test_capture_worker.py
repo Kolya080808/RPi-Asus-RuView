@@ -61,6 +61,29 @@ class WorkerTests(unittest.TestCase):
         self.assertEqual(result['status'], 'captured')
         self.assertEqual(result['records'], 1)
 
+    def test_two_links_keep_separate_filters_on_one_clock(self):
+        job = panel.CaptureJob('fixture', 75, 200, 'both', True)
+        job.levels = {'AX56': -60, 'AX58': -52}
+        rows = []
+        for seq, tick in enumerate([0, 100, 200000, 200100]):
+            name = ('AX56', 'AX58')[seq % 2]
+            raw = bytearray(320)
+            raw[4:10] = bytes.fromhex(panel.PEERS[name].replace(':', ''))
+            struct.pack_into('<II', raw, 16, 0x04041004, tick)
+            struct.pack_into('<h', raw, 96 + 4 * (seq % 2), 100)
+            rows.append((seq, bytes(raw)))
+            job._append(bytes(raw), seq, tick * 1000)
+        live = job.live_payload(-1)
+        saved = panel.link_measurements(rows, {'link': 'both', 'interval_ms': 200})
+        for data in (live, saved):
+            self.assertEqual([s['step'] for s in data['samples']], [None, None, 0, 0])
+            self.assertEqual([s['seconds'] for s in data['samples']], [0, .0001, .2, .2001])
+        self.assertEqual(live['links']['AX58']['records'], 2)
+        with closing(panel.db()) as connection:
+            levels = [json.loads(row[0])['rssi_5ghz'] for row in connection.execute(
+                'SELECT decoded FROM records ORDER BY seq')]
+        self.assertEqual(levels, [-60, -52, -60, -52])
+
     def test_receive_clock_uses_read_completing_each_prefix(self):
         # The first read completes no record. The next completes two; a
         # separate final read completes an unrecognized profile.
