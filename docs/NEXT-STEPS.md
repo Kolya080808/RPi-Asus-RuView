@@ -9,15 +9,16 @@ dual test and three guided walks (954f7428, 2dc3174c, c18dc0f0) completed.
 The [offline replay](EXPERIMENTS.md#four-interleaved-gt-amplitude-groups--december-19-2026)
 found one sustained event per walk and none in background c07eb779.
 
-**Next experiment when ready** — one fixed-point activity control at A.
-Use the panel with both links at 200 ms for 75 s, Guided walk off.
-Prepare at A for 0–10 s, stand still for 10–30 s, move both arms without
-stepping for 30–40 s, then stand still to the end. Record exceptions.
-Replay the middle minute with `--background` and `--background-start 7`
-in place of the ordinary export. This option selects an unguided interval
-that can include activity. Keep the original first walk calibration.
-Check for a sustained event and any direction output during arm movement.
-An event alone cannot establish travel. No recording is scheduled.
+Both [arm controls at B](EXPERIMENTS.md#repeat-arm-control-at-b--december-19-2026)
+passed with first-walk calibration but failed with third-walk calibration.
+The shifted AX58 profile comparison also gave large changes in ordinary
+background. The fixed detector missed the [fourth walk](EXPERIMENTS.md#independent-b-to-a-validation--december-19-2026).
+The [single-frame loss replay](EXPERIMENTS.md#single-frame-loss-replay--december-19-2026)
+favored intact pairs for motion detection. Direction still failed to
+reach consensus on two comparison walks. Next, validate both frozen
+policies on one new B to A walk (75 s, both GT links, 200 ms) before
+using the candidate in the panel. Score direction separately and retain
+the original cutoff and reference. No recording is scheduled.
 
 The PC recorder now splits both streams on a shared GT clock and reports
 transfer differences. The ordinary minute yielded 13 joint windows.

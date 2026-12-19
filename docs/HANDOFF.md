@@ -1,5 +1,44 @@
 # Project handoff
 
+## December 19, 2026 — single-frame sensitivity
+
+Added the offline [loss comparison](EXPERIMENTS.md#single-frame-loss-replay--december-19-2026)
+in `scripts/check_gt_losses.py`. In 299 simulations removing a crossing
+frame from walks 2–4 the candidate preserved 278 detections versus 116
+with strict rejection. Walk 4 motivated the rule. No control produced
+an event, but direction remained unresolved on walks 3 and 4.
+Keep the panel unchanged pending a fresh reverse walk.
+
+PC checks: `.venv/Scripts/python.exe -m unittest discover -s tests -q`
+ran 236 tests (227 passed, nine skipped on Windows). Event totals matched
+a separate raw NumPy replay. For each walk, removing the eighth frame
+in windows at 12, 24, 36, 39, 42, 48, 57 and 63 s on each link under
+each rule gave the same intervals and consensus as the original event
+scorer on those window tables (128 comparisons).
+
+## December 19, 2026 — independent reverse walk
+
+The fixed detector missed 8ff519d3 because one AX56 gap invalidated
+the middle crossing window. An exploratory replay using intact pairs
+recovered the event but the peers disagreed on direction. See
+[validation](EXPERIMENTS.md#independent-b-to-a-validation--december-19-2026).
+The original scoring code and device configuration are unchanged.
+
+## December 19, 2026 — second arm control at B
+
+1a9a6b49 exceeded the fixed cutoff twice without consecutive high windows.
+Both B controls avoided sustained events with the first calibration and
+produced false events with the third. Only the first false event had
+direction consensus. See [experiments](EXPERIMENTS.md) for the exploratory
+before/after comparison. All five exports are available locally.
+
+## December 19, 2026 — arm control at B
+
+d49f613a had 748 usable records. No travel event at the original cutoff,
+but calibration on the third walk falsely indicated A to B during arm
+movement. See [control results](EXPERIMENTS.md#fixed-point-arm-control-at-b--december-19-2026).
+Keep the original detector fixed for the next control.
+
 ## December 19, 2026 — offline dual-link motion comparison
 
 `scripts/analyze_gt_walks.py` replays the three operator-confirmed walks

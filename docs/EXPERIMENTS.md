@@ -1,5 +1,150 @@
 # Experiments
 
+## Single-frame loss replay — December 19, 2026
+
+Run from the repository root in PowerShell. Use the first walk for
+calibration throughout. The command reads local exports only.
+
+```powershell
+$dir = 'recordings/walk-954f7428'
+$p = foreach ($id in '954f7428','2dc3174c','c18dc0f0','8ff519d3','d49f613a','1a9a6b49','c07eb779') {
+    (Get-Item "$dir/$id*.json").FullName
+}
+.venv/Scripts/python.exe scripts/check_gt_losses.py $p[0] $p[1] $p[2] $p[3] --arms $p[4] --arms $p[5] --ordinary $p[6]
+```
+
+The JSON output is saved locally as loss-study.json. Each trial omits
+one observed frame from one link, keeping the original shared grid,
+other link, existing gaps, first-walk threshold .04361905 and direction
+reference fixed. Restore that frame before dropping the next one. No
+time rebasing or interpolation. Walks use [0,72) s, arm controls [7,67)
+and the ordinary minute starts at 6.269469575 s. The active interval
+is [35,45) for walks and [30,40) for arms on the original record clock.
+
+The strict policy drops a window with an internal interval over 360 ms.
+The intact-pair policy additionally allows one such gap up to 450 ms
+per affected link, with at least 14 records and 12 valid differences.
+Both keep the 360 ms edge limit and use only within-window differences.
+A detection needs two adjacent joint windows above threshold. The
+script checks each unchanged strict result against analyze_gt_walks.py.
+A separate NumPy implementation using the raw timer and I/Q prefix
+reproduced the event totals for both policies in all seven sessions.
+
+| Trial | All omissions | Strict events | Intact events | Strict hits during walk | Intact hits during walk |
+|---|---:|---:|---:|---:|---:|
+| 954f7428 calibration | 715 | 687 | 713 | 72/100 | 98/100 |
+| 2dc3174c reverse | 715 | 687 | 713 | 72/100 | 98/100 |
+| c18dc0f0 repeat | 717 | 661 | 713 | 44/100 | 96/100 |
+| 8ff519d3 reverse | 719 | 0 | 704 | 0/99 | 84/99 |
+| d49f613a arms | 600 | 0 | 0 | — | — |
+| 1a9a6b49 arms | 598 | 0 | 0 | — | — |
+| c07eb779 ordinary | 591 | 0 | 0 | — | — |
+
+The last two columns restrict omissions to the scheduled crossing and
+count events overlapping it. Excluding calibration, hits rose from
+116/299 to 278/299. On the two earlier comparison walks alone the
+change was 116/200 to 194/200. The fourth walk already had a real gap
+during crossing and motivated the rule, so its gain includes recovering
+the original miss. With intact pairs, only 2dc3174c had direction
+consensus among the three comparison walks (98 of its 100 crossing
+omissions). No sustained event occurred in the 1,789 control variants.
+
+These 4,655 scenarios reuse seven recordings. They do not measure
+accuracy on new walks or resistance to burst loss. The candidate rule
+remains offline. The panel and original evaluator have not changed.
+
+## Independent B to A validation — December 19, 2026
+
+Pi session 8ff519d3 at 19:29 UTC used the reversed points, both GT links,
+75 s and 200 ms. The operator reported B to A. Timing follows the
+schedule. All 747 stored 320-byte prefixes decoded with Pi read times
+over 74.617 s. AX56 had 373 records and one cadence gap, AX58 had 374
+and none. Panel and PC matched links, times and steps within 1e-14.
+Replay analyze_gt_walks.py with 954f7428 first and 8ff519d3 second.
+The export and validation-8ff519d3.json are in recordings/walk-954f7428/.
+
+**Frozen result: missed crossing.** At cutoff .04361905 the joint scores
+were .04625 at [36,39) and .05521 at [42,45). The AX56 interval from
+40.002500 to 40.402544 s excluded [39,42), breaking adjacency. No event
+or direction on any grid phase. None of 13 usable joint stop windows
+exceeded threshold. All 26 per-link stop windows failed the location
+radius check.
+
+Post-hoc local check_single_gap.py in the export directory retained a
+window with at least 14 frames per link, edge distances at most .36 s,
+one internal gap over .36 s up to .45 s on an affected link and at least
+12 intact differences. It omitted the difference across the gap without
+interpolation. Direct NumPy replay from bytes [96,320) confirmed medians
+.05344 (12 steps) and .09443 (14), joint .07393. This gave [36,45)
+with the original cutoff and direction reference. AX56 voted reverse
+(−.157), AX58 same (+.527), so direction remained unknown. Prior event
+intervals on the other three walks and zero events on both arm controls
+and ordinary background were unchanged. This rule was devised after
+seeing the miss and is not part of the fixed detector.
+
+## Repeat arm control at B — December 19, 2026
+
+Session 1a9a6b49 at 19:16 UTC repeated the B protocol below. The operator
+reported completion without exceptions. Timing uses the schedule, with no
+independent action timestamps. Both GT links at 200 ms yielded 374 valid
+320-byte prefixes each over 74.607 s, no cadence gaps, all Pi read stamps
+present. Panel replay matched link, time and step (within 1e-14).
+Use the same CLI with 1a9a6b49 as background and start 7. Local outputs
+in recordings/walk-954f7428/ include arms-repeat-0.json (first calibration),
+arms-repeat-2.json (third calibration) and arms-B-both.png.
+
+All 20 joint windows passed. Direct NumPy replay agreed within 2e-17.
+The same six before, three arm and nine after windows as below gave
+median scores .01857, .04510 and .02485. The three full arm windows
+starting at 31, 34 and 37 s scored .04510, .03650 and
+.04814. Two exceeded .04362 but were nonadjacent. No sustained event
+on any grid phase. With the third walk calibration (.03480), [31,40)
+was a false travel event. AX56 voted same (+.196) and AX58 reverse
+(−.243), so direction abstained. Both shifted grids also detected one
+event without direction consensus.
+
+Exploratory comparison across the three walks followed by both controls:
+use stride 4 on the original record clock, average profiles over joint
+three-second windows in [12,24) and [48,60), then compute RMS distance
+between those two means per link. Window counts before/after were 2/4,
+3/3, 3/4, 4/4 and 4/4. AX58 distances were .0682, .0472, .1061, .0218,
+.0283. AX56 distances were .0976, .0871, .0724, .1800, .1180. These
+intervals were selected after inspection. Both controls were at B.
+Shifting each 12 s interval independently by −3, 0 or +3 s and requiring
+two joint windows on each side gave AX58 ranges .0586–.0741, .0457–.0491,
+.0991–.1105, .0186–.0274 and .0274–.0294 across nine combinations each.
+For c07eb779 use the ordinary minute's own grid and omit combinations
+ending beyond 60 s. All six comparisons were .0809–.0850, within the
+overall walk range despite no sustained detection. Background activity
+was uncontrolled. Do not use this distance alone to declare travel.
+
+## Fixed-point arm control at B — December 19, 2026
+
+The operator selected B because A was close to the router and reported
+completion without exceptions. Scheduled arm movement was [30,40) s
+without steps. Timing is relative to first GT record, with no independent
+timestamps for the actions. Pi session d49f613a at 19:10 UTC was an
+unguided 75 s dual GT capture at 200 ms. All 748 saved 320-byte prefixes
+decoded with Pi read timestamps, 374 per link over 74.609 s, no cadence
+gaps. Panel and PC matched on link and time throughout. One step differed
+by less than 1e-17. The local export, arms-report.json and arms-B.png are
+in recordings/walk-954f7428/.
+
+Repeat the CLI below with d49f613a replacing c07eb779 and background
+start 7. Add 7 s to reported window and event times. All 20 joint windows
+were usable. Median scores for windows fully inside [10,30), [30,40)
+and [40,67) were .01644 (6), .03712 (3) and .02076 (9). The remaining
+two windows covered preparation or a boundary. Earlier B stop medians
+were .01773, .01535 and .01866. Direct NumPy replay from bytes [96,320)
+matched all 20 scores within 1e-17.
+
+Peak .04195 at [34,37) stayed below the original .04362 cutoff. No
+event or direction on any of the three grid phases. Repeating with
+c18dc0f0 as calibration gave cutoff .03480 and a **false A to B**
+at [31,37) with both links agreeing (cosines +.205 and +.054).
+The false consensus persisted on both shifted grids. Keep the original
+calibration fixed. One successful trial does not establish specificity.
+
 ## Four interleaved GT amplitude groups — December 19, 2026
 
 The operator confirmed the timing and no noticeable scene change in the
@@ -117,8 +262,8 @@ the 95th percentile fell from .15802 to .07974, while the median was
 the dual-link cutoff.
 
 All three walks were explored during method development. Two comparisons
-cannot estimate deployment accuracy. A new recording with movement at one
-fixed point under the same dual protocol is the next negative control.
+cannot estimate deployment accuracy. The fixed-point control above
+subsequently tested the dual protocol.
 
 ## Repeat A to B — December 19, 2026
 
