@@ -1,5 +1,201 @@
 # Experiments
 
+## Four interleaved GT amplitude groups — December 19, 2026
+
+The operator confirmed the timing and no noticeable scene change in the
+third walk. For these trials, the operator reports following the cues
+unless an exception is reported. The intervals below are still schedule
+estimates relative to the first GT record. No synchronized external clock
+or observed annotations were added.
+
+### Reproduction on the PC
+
+Run from the repository root in PowerShell with the retained panel v2 exports.
+The input order sets calibration, reverse, repeat and ordinary background.
+
+```powershell
+$folder = 'recordings/walk-954f7428'
+$paths = foreach ($prefix in '954f7428','2dc3174c','c18dc0f0','c07eb779') {
+    (Get-Item "$folder/$prefix*.json").FullName
+}
+.venv/Scripts/python.exe scripts/analyze_gt_walks.py $paths[0] $paths[1] $paths[2] --background $paths[3] --background-start 6.269469575
+```
+
+The CLI reads completed 200 ms dual GT eth6 exports with 320-byte prefixes
+or 2,048-byte records. It rejects changed points or GT identity, overlapping
+prefixes, unsupported profiles and unresolved clocks. The JSON report uses
+point indices in calibration order. A null cutoff indicates overlapping
+calibration ranges. Missing windows are excluded, never scored as stillness.
+The source exports, report.json and walk-comparison.png remain local.
+The live panel and decoder are unchanged.
+
+### Why four groups
+
+Large differences in adjacent normalized amplitudes often repeated every
+four indices. For each record, divide amplitudes at indices j, j+4, …,
+j+52 by their own RMS for j = 0…3. Then take the RMS difference of
+successive 56-value profiles per link. This removes a separate scale
+factor from each group. Physical antenna, stream and tone assignments
+are unknown. Real changes in relative group power can also be removed.
+
+A separate check fits multiplicative gains from the ratio of consecutive
+group norms on indices 0–27 only and predicts the next amplitudes on
+indices 28–55 from the previous record. For each pair, divide the squared
+prediction error by the target half's energy. Report the square root of
+the mean across gap-free pairs wholly inside the stops or background.
+The four-block control uses four contiguous groups of seven in each half.
+
+| Session | Link | Pairs | Global | Stride 2 | Stride 4 | Stride 7 | Four blocks |
+|---|---|---:|---:|---:|---:|---:|---:|
+| First | AX56 | 202 | .1247 | .1091 | .0296 | .1277 | .1221 |
+| First | AX58 | 206 | .1223 | .1135 | .0214 | .1279 | .1229 |
+| Reverse | AX56 | 204 | .1074 | .0796 | .0261 | .1100 | .1058 |
+| Reverse | AX58 | 206 | .1002 | .0751 | .0241 | .1039 | .1057 |
+| Repeat | AX56 | 204 | .1239 | .1138 | .0317 | .1236 | .1181 |
+| Repeat | AX58 | 208 | .1255 | .1082 | .0321 | .1315 | .1280 |
+| Ordinary | AX56 | 285 | .1237 | .1033 | .0464 | .1230 | .1244 |
+| Ordinary | AX58 | 295 | .1331 | .1007 | .0409 | .1352 | .1291 |
+
+Across 1,230 within-stop pairs, the original step exceeded 0.12 in 313/552
+pairs with byte 68 changed and 322/678 with it unchanged. For byte 69 the
+counts were 430/672 and 205/558. Neither change is necessary or sufficient.
+These are zero-based offsets. Pair counts here exclude the incoming step
+from outside each interval, unlike the earlier descriptive medians.
+
+### Movement and direction
+
+Use the shared three-second grid with the existing coverage and gap checks.
+Average the two link medians only when both windows are available. Use
+[12,33) and [47,68) for stops and [35,45) for the crossing. On the first
+walk only, take the midpoint between the maximum stop score and minimum
+crossing score. Only stride 4 separated those calibration ranges, giving
+0.04361905. No further tuning of the cutoff on the other walks.
+
+| Session | Above cutoff during stops | Above during crossing | Detected interval (s) |
+|---|---:|---:|---|
+| First A to B, calibration | 0/9 | 3/3 | [36,45) |
+| Reverse B to A | 0/10 | 3/3 | [36,45) |
+| Repeat A to B | 0/11 | 2/3 | [36,42) |
+
+Scan all available windows through 72 s, independent of cue labels.
+Require two or more consecutive windows above threshold. The isolated
+reverse score at 9–12 s did not qualify. The ordinary minute had 0/13
+above threshold out of 20 possible windows. Seven lacked joint coverage.
+This is uncontrolled occupancy, not an empty-apartment baseline.
+
+With exactly one event, compare the mean profiles over 15 s before and
+after it, leaving a 6 s guard on each side and requiring at least two
+joint windows per side. Compare the after-minus-before vector with the
+first walk's vector by cosine. Positive means the same direction and
+negative means reversed. The joint vector concatenates both links before
+unit normalization. Require both individual signs to agree for consensus.
+
+| Walk | AX56 | AX58 | Joint | Consensus |
+|---|---:|---:|---:|---|
+| Reverse | −.278 | −.284 | −.274 | Reverse |
+| Repeat | +.389 | −.106 | +.113 | Undetermined |
+
+Shifting the grid by one and two seconds with fixed calibration preserved
+the event counts and signs. These are sensitivity checks on the same data.
+Rotating the first three CLI arguments to calibrate on the reverse or
+repeat gave cutoffs .045442 and .034801. Both produced one sustained
+event in each walk and none in the ordinary minute. The lower cutoff
+also flagged one isolated background window at 3–6 s. The two A to B
+walks still lacked consensus when compared in the opposite order.
+
+The stride-4 nearest-profile radius test rejected all 47 usable individual
+link windows at the stops of the two later walks. No absolute position
+claim follows from the direction comparison.
+
+An independent activity check used the September arm trial a184adec from
+the local November 1 read-only backup. Applying the same stride-4 transform
+at its original 100 ms cadence, the median of valid steps ending in
+[1,8), [16,30), [43,54) was .01914, .07675, .01777. Arm movement at one
+position also changes this score. For the December 12 empty AX56 recording,
+the 95th percentile fell from .15802 to .07974, while the median was
+.03065 after normalization. These single-link controls do not validate
+the dual-link cutoff.
+
+All three walks were explored during method development. Two comparisons
+cannot estimate deployment accuracy. A new recording with movement at one
+fixed point under the same dual protocol is the next negative control.
+
+## Repeat A to B — December 19, 2026
+
+Pi session c18dc0f0 at 18:43 UTC used the original A and B definitions
+and both GT links at 200 ms. All 747 stored 320-byte prefixes decoded
+with Pi read timestamps over 74.808 s. AX56 had 372 records and three
+cadence gaps, AX58 375 and none. Local replay matched every panel link,
+time and step. Export and three.png are in recordings/walk-954f7428/.
+No observed annotations were present. The operator later confirmed the schedule.
+
+For [12,33), [35,45), [47,68) median steps were 0.0441/0.1520/0.1494
+on AX56 and 0.1395/0.1506/0.1473 on AX58. AX56 reversed the earlier
+ordering, including by mean (A 0.0872, B 0.1082). With the same windows
+and methods as below, training on 954f7428 gave 2/11 and 2/13 step
+matches on AX56 and AX58. Training on 2dc3174c gave 3/11 and 3/13.
+Neither training run accepted any of the 24 windows by profile radius.
+
+Exploratory bins below 0.08, inclusive 0.08–0.12 and above 0.12 show
+why the median can jump. Across all six stop intervals the counts were
+297/1/318 on AX56 and 296/5/325 on AX58. Ordinary background c07eb779
+also had both bands (109/17/160 and 117/2/177). In the third AX56 run
+57/103 steps at A and 41/103 at B fell below 0.08. The bands are not
+validated movement labels. The interleaved-group analysis above follows
+up on these within-stop profile changes and packet metadata.
+
+For gap-free triples within stops with both steps above 0.12, the RMS
+distance between first and last normalized profiles was below 0.08 in
+100/194 AX56 and 121/191 AX58 triples. It exceeded 0.12 in 94 and 69
+respectively. Simple alternation between two fixed profiles cannot
+explain all large changes under these thresholds.
+
+## Reverse guided walk — December 19, 2026
+
+Pi session 2dc3174c (18:39 UTC) used the same point definitions in reverse
+order, B to A, at 200 ms on both GT links. All 743 saved 320-byte prefixes
+decoded and had Pi read timestamps over 74.607 s. AX56 had 370 records
+and three cadence gaps, AX58 373 and one. PC replay matched the panel API
+on link, seconds and step for every record. The export and both.png are
+in recordings/walk-954f7428/. No observed labels were present.
+
+Median normalized steps for planned B [12,33), crossing [35,45) and A
+[47,68) were 0.0202/0.1439/0.1490 on AX56 and 0.0206/0.1459/0.0377
+on AX58. Lower AX56 variability at B recurred with order reversed.
+AX58 changed substantially between runs. The operator later confirmed
+timer adherence and indicated his brother remained at the computer.
+Other movement cannot be ruled out.
+
+Exploratory replay used evaluate_gt_points.windows and prototypes on
+each link separately, with three-second windows fully inside [12,33)
+and [47,68). Training on 954f7428 and testing 2dc3174c, nearest mean
+step matched the plan in 9/11 AX56 and 9/12 AX58 windows. Nearest mean
+profile matched 9/11 and 6/12 respectively. All 23 fell outside the
+nearest training profile's leave-one-out radius. Swapping runs yielded
+5/10 and 11/12 nearest-profile matches, again none within radius.
+Adjacent windows share one visit. These counts cannot establish location
+accuracy. The subsequent repeat is documented above.
+
+## First guided A to B recording — December 19, 2026
+
+Pi session 954f7428 at 18:34 UTC, both GT links at 200 ms, 74.809 s of
+provisional time. All 745 saved 320-byte prefixes decoded and had Pi read
+timestamps. Local export replay matched the panel API for link, time and
+step. AX56 had 371 records and four gaps, AX58 374 and one. Local exports
+of the walk and background c07eb779 are in recordings/walk-954f7428/.
+
+The export had no observed annotations. The operator later confirmed
+following the timer with a 10 s crossing. His brother appeared seated
+at a computer, but movement could not be excluded. Timing relative to
+the first sample was not independently measured. Using the cues relative
+to first record, median normalized steps for ordinary background, A
+[12,33), transition [35,45) and B [47,68) were 0.1298/0.1522/0.1501/0.0341
+on AX56 and 0.1477/0.1478/0.1514/0.1454 on AX58. Background includes
+the step ending at the first in-minute sample. AX56 rose again in the
+57–60 s window. On the three-second grid, [12,33) and [48,66) retained
+five windows each on AX56 and six each on AX58. Both links were usable
+in four windows at A and five at B. The reverse trial above checked order.
+
 ## Pi panel dual-link trial — December 19, 2026
 
 After verifying the original Pi collector identity and restoring its public
@@ -12,7 +208,7 @@ one gap. RSSI was available for 193 frames. Elapsed GT time was 19.802 s.
 Transfers increased from 3,378 to 3,573, ACK failures from 17 to 22 and
 overflows stayed at zero. The panel returned to idle. The GT monitor was
 disabled with no configured peers or collector and both stations associated.
-This was an unlabelled API test. Phone-guided walk timing remains untested.
+This was an unlabelled API test before the three guided walks.
 
 ## Ordinary dual-link background — December 19, 2026
 

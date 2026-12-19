@@ -87,8 +87,8 @@ def decode_session(sid, status, meta, rows):
     return samples, interval, link, fingerprints
 
 
-def read_export(path):
-    """Read the existing /api/sessions/{id}/export v2 file locally."""
+def read_export_rows(path):
+    """Validate the v2 container before single- or dual-link replay."""
     with path.open(encoding='utf-8-sig') as stream:
         data = json.load(stream)
     if (not isinstance(data, dict) or type(data.get('export_version')) is not int or
@@ -118,6 +118,13 @@ def read_export(path):
         except ValueError as exc:
             raise ValueError(f'{sid}: invalid raw hex at index {index}') from exc
         rows.append((r.get('seq'), raw, r.get('pi_read_monotonic_ns')))
+    return header, rows, labels
+
+
+def read_export(path):
+    """Read the existing single-link /api/sessions/{id}/export v2 file locally."""
+    header, rows, labels = read_export_rows(path)
+    sid = header['id']
     return sid, decode_session(sid, header.get('status'), header.get('metadata'), rows), labels
 
 

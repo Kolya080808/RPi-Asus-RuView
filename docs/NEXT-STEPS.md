@@ -5,16 +5,27 @@ Updated 2026-12-19. Current state and completed work: [HANDOFF.md](HANDOFF.md).
 ## Concurrent GT capture — December 19
 
 Panel playback, PC import and Pi collector access are verified. The 20 s
-dual test passed via the panel API. Next, run the guided walk when ready.
+dual test and three guided walks (954f7428, 2dc3174c, c18dc0f0) completed.
+The [offline replay](EXPERIMENTS.md#four-interleaved-gt-amplitude-groups--december-19-2026)
+found one sustained event per walk and none in background c07eb779.
+
+**Next experiment when ready** — one fixed-point activity control at A.
+Use the panel with both links at 200 ms for 75 s, Guided walk off.
+Prepare at A for 0–10 s, stand still for 10–30 s, move both arms without
+stepping for 30–40 s, then stand still to the end. Record exceptions.
+Replay the middle minute with `--background` and `--background-start 7`
+in place of the ordinary export. This option selects an unguided interval
+that can include activity. Keep the original first walk calibration.
+Check for a sustained event and any direction output during arm movement.
+An event alone cannot establish travel. No recording is scheduled.
 
 The PC recorder now splits both streams on a shared GT clock and reports
 transfer differences. The ordinary minute yielded 13 joint windows.
-Next, record A to B when the operator is ready. Keep the existing mesh
-topology. Direct AX56–AX58 CSI remains open pending evidence for a receiver
-that can measure a non-associated transmitter.
+Keep the existing mesh topology. Direct AX56–AX58 CSI remains open pending
+evidence for a receiver that can measure a non-associated transmitter.
 Detailed product and delivery decisions: [REQUIREMENTS.md](REQUIREMENTS.md).
 
-## Current localization step — November 16
+## Earlier localization plan — November 16
 
 The next experiment is a separately authorized GT-only repeat at two marked
 near/far positions. Use separate calibration and held-out sessions with

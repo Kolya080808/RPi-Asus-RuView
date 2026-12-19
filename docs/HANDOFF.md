@@ -1,5 +1,45 @@
 # Project handoff
 
+## December 19, 2026 — offline dual-link motion comparison
+
+`scripts/analyze_gt_walks.py` replays the three operator-confirmed walks
+and the ordinary minute. Four interleaved amplitude groups reduced the
+large stationary steps. The first walk calibrated a 0.04361905 joint
+threshold. The other two produced one sustained event each. The reverse
+direction agreed on both links, the third direction did not. All 47
+individual stop windows from those two trials failed the absolute point
+radius test. Do not infer position from this motion score.
+
+See [reproduction and limitations](EXPERIMENTS.md#four-interleaved-gt-amplitude-groups--december-19-2026)
+and [the fixed-point control](NEXT-STEPS.md). The user reports following
+the agreed cues unless they say otherwise. Keep this separate from
+independent timing observations. No device deployment or new capture.
+
+PC checks used `.venv/Scripts/python.exe -m unittest discover -s tests -q`
+(231 total, 222 passed, nine skipped on Windows). A separate NumPy replay
+read LE int16 pairs directly at bytes [96,320), unwrapped the timer at
+offset 20 and recomputed both links without importing the project decoder.
+It matched all 73 joint window starts and scores to within 2e-17.
+
+## December 19, 2026 — third walk
+
+c18dc0f0 reversed the earlier AX56 A/B ordering. Both step bands also
+occurred in ordinary background. See [experiments](EXPERIMENTS.md).
+The offline comparison above supersedes the original movement baseline.
+
+## December 19, 2026 — reverse walk
+
+2dc3174c completed B to A. Lower AX56 step at B repeated, but no reverse
+window passed the first walk's profile radius check. See [experiments](EXPERIMENTS.md).
+The operator subsequently confirmed reverse timing.
+
+## December 19, 2026 — first dual-link walk
+
+Session 954f7428 completed with 745 records. The planned B interval had
+a lower median step on AX56 than A. The operator confirmed the 10 s
+crossing and cue timing. Other movement remains possible.
+See [experiments](EXPERIMENTS.md) for replay results.
+
 ## December 19, 2026 — panel deployment and PC history
 
 Applied panel operation `20261219T133627Z-17d92f` and imported six completed
@@ -9,7 +49,7 @@ Pi SSH to GT failed with permission denied. The GT authorized_keys file
 was empty. The Pi public identity matched the original deployment manifest.
 The approved collector access restoration passed an SSH check from Pi.
 The subsequent dual panel test saved 195 records, bringing history to 20
-sessions and 5,691 records. Wait for operator readiness before a guided walk.
+sessions and 5,691 records before the guided walk.
 
 ## December 19, 2026 — dual background at 16:24 Moscow
 
